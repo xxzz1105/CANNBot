@@ -1,0 +1,7 @@
+# 安装器在克隆目录内生成的知识库检出与 skills 缓存
+/vendor/cannbot-knowledge/
+/.cannbot-skills/
+
+# Python
+__pycache__/
+*.pyc

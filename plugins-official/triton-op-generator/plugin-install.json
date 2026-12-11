@@ -1,0 +1,9 @@
+{
+  "dependencies": [
+    {
+      "name": "cannbot-knowledge",
+      "repository": "https://github.com/xxzz1105/CANNBot-knowledge.git",
+      "ref": "master"
+    }
+  ]
+}

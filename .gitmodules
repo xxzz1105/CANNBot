@@ -1,0 +1,5 @@
+[submodule "vendor/cannbot-skills"]
+	path = vendor/cannbot-skills
+	url = ../CANNBot-skills.git
+	branch = master
+	shallow = true

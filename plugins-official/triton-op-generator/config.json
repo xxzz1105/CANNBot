@@ -1,0 +1,12 @@
+{
+  "target_speedup": 5,
+  "target_mfu": 60,
+  "npu_preflight": {
+    "min_free_mb": 49152,
+    "smi_timeout_seconds": 5
+  },
+  "metric_mode": "speedup",
+  "target_policy": "geometric_mean",
+  "single_launch_required": true,
+  "max_kernel_launches": 1
+}
