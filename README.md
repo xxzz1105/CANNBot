@@ -78,17 +78,6 @@ node ~/CANNBot/script/bin/cannbot.js install ascendc-ops-perf-evolution \
   --tool opencode --source ~/CANNBot --target /path/to/workspace
 ```
 
-## 安装时发生了什么
-
-- **skill**：从 `vendor/cannbot-skills` 软链到工程的 `.opencode/skills/`（走统一安装器的插件是 `.agents/skills/`）。不改动工程里已有的、非本安装器创建的条目。
-- **知识库**：安装器先把 `CANNBot-knowledge` 克隆到本地（走统一安装器的插件放在工程的 `.cannbot/dependencies/<插件>/cannbot-knowledge/`；
-  tilelang2ascendc-ops-generator 默认放在克隆目录的 `vendor/cannbot-knowledge/`，可用 `--knowledge-root` 另指定），再构建检索索引。
-  裁剪版有 9,000 多张知识卡，首次建索引约 2–3 分钟，索引约 400 MB，之后复用。
-  `CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1` 表示只建索引，不下载官方文档归档和源码快照（那一步要访问 GitCode 和 OBS，体积很大）。不需要知识库时，tilelang2ascendc-ops-generator 可以加 `--no-knowledge`。
-- **asc-devkit**（仅 tilelang2ascendc-ops-generator）：安装器会从 GitCode 克隆 `cann/asc-devkit` 到插件目录下的 `asc-devkit/`，
-  供本地文档检索使用。这个仓约 360 MB、2 万多个文件，首次安装会多花几分钟；之后是 `git pull`。克隆失败只是告警，不影响安装。
-- **统一安装器 + OpenCode** 会执行 `opencode plugin add @cannbot-plugin/cannbot@<版本>`。这个 npm 插件是空钩子，不需要时用 `CANNBOT_SKIP_OPENCODE_PLUGIN_ADD=1` 跳过。
-
 ## 更新
 
 每次发布都接在上一次之上，`git pull` 可以直接快进：
@@ -103,23 +92,3 @@ git -C ~/CANNBot pull --recurse-submodules
 ```bash
 chattr -i -R ~/CANNBot/plugins-community/triton-auto-evolve/hooks ~/CANNBot/plugins-community/triton-auto-evolve/skills/triton-agent-loop
 ```
-
-## 与上游的差异
-
-插件代码、prompt、工作流与上游一致。相对上游只有这几处，都由 `tools/apply_patches.py` 自动套用：
-
-| 改动 | 内容 |
-|---|---|
-| C1、C2、C4 | 知识库地址指向 `CANNBot-knowledge` |
-| C5 | `triton-auto-evolve/plugin-sources.json` 去掉两条上游已不存在的 skill 路径（上游修正后自动不再套用） |
-| C8 | `tilelang2ascendc-ops-generator/init.sh` 透传 `CANNBOT_SKIP_KNOWLEDGE_RESOURCES`，不设置时行为不变 |
-
-本仓不含 marketplace，也没有其他插件。DeepSeek Harness（DSH）的支持等上游完善后再补充说明。
-
-## 从上游同步
-
-`tools/` 下的脚本把“刷新上游、推导 skill 闭包、导出三个仓、沙箱冒烟”串成了一条流程，见 [tools/README.md](tools/README.md)。
-
-## 许可证
-
-与上游一致：根目录 [LICENSE](LICENSE)（CANN Open Software License Agreement Version 2.0）；`script/` 下的统一安装器是 MIT（见 `script/LICENSE`）；skill 和知识库沿用各自上游仓库的许可证，分别见 `vendor/cannbot-skills/LICENSE` 和知识仓的 `LICENSE`。
