@@ -28,7 +28,7 @@
 - Node.js ≥ 20（只有走统一安装器的插件需要：`triton-op-generator`，以及用 `script/bin/cannbot.js` 安装的其他插件）
 - 生成、编译、运行算子需要 CANN Toolkit 和 NPU
 
-仓库是私有时，克隆前先配置 GitHub 凭证（用户名 + 对这三个仓有读权限的 PAT）：
+三个仓都是私有时，克隆前先配置 GitHub 凭证（用户名 + 对这三个仓有读权限的 PAT）：
 
 ```bash
 git config --global credential.helper store
@@ -81,9 +81,12 @@ node ~/CANNBot/script/bin/cannbot.js install ascendc-ops-perf-evolution \
 ## 安装时发生了什么
 
 - **skill**：从 `vendor/cannbot-skills` 软链到工程的 `.opencode/skills/`（走统一安装器的插件是 `.agents/skills/`）。不改动工程里已有的、非本安装器创建的条目。
-- **知识库**：安装器把 `CANNBot-knowledge` 克隆到工程内（tilelang2ascendc-ops-generator 默认克隆到克隆目录的 `vendor/cannbot-knowledge/`，可用 `--knowledge-root` 另指定），然后构建检索索引。裁剪版有 9,000 多张知识卡，首次建索引约 2–3 分钟，索引约 400 MB，之后复用。
+- **知识库**：安装器先把 `CANNBot-knowledge` 克隆到本地（走统一安装器的插件放在工程的 `.cannbot/dependencies/<插件>/cannbot-knowledge/`；
+  tilelang2ascendc-ops-generator 默认放在克隆目录的 `vendor/cannbot-knowledge/`，可用 `--knowledge-root` 另指定），再构建检索索引。
+  裁剪版有 9,000 多张知识卡，首次建索引约 2–3 分钟，索引约 400 MB，之后复用。
   `CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1` 表示只建索引，不下载官方文档归档和源码快照（那一步要访问 GitCode 和 OBS，体积很大）。不需要知识库时，tilelang2ascendc-ops-generator 可以加 `--no-knowledge`。
-- **asc-devkit**（仅 tilelang2ascendc-ops-generator）：安装器会从 GitCode 克隆 `cann/asc-devkit` 到插件目录下，供本地文档检索使用；仓库较大，克隆失败只是告警，不影响安装。
+- **asc-devkit**（仅 tilelang2ascendc-ops-generator）：安装器会从 GitCode 克隆 `cann/asc-devkit` 到插件目录下的 `asc-devkit/`，
+  供本地文档检索使用。这个仓约 360 MB、2 万多个文件，首次安装会多花几分钟；之后是 `git pull`。克隆失败只是告警，不影响安装。
 - **统一安装器 + OpenCode** 会执行 `opencode plugin add @cannbot-plugin/cannbot@<版本>`。这个 npm 插件是空钩子，不需要时用 `CANNBOT_SKIP_OPENCODE_PLUGIN_ADD=1` 跳过。
 
 ## 更新

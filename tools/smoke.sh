@@ -21,17 +21,25 @@ git -C "$S" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "not a git
 SKILLS_BEFORE="$(git -C "$SUB" rev-parse --short HEAD)"
 
 SB="$(mktemp -d "${TMPDIR:-/tmp}/cannbot-smoke.XXXXXX")"
+ASC_DIR="$S/plugins-community/tilelang2ascendc-ops-generator/asc-devkit"
+ASC_PLACEHOLDER=0
 cleanup() {
   chattr -i -R "$S/plugins-community/triton-auto-evolve" "$SB" 2>/dev/null || true      # TAE 自带 init.sh 会置不可变属性
   rm -rf "$S/plugins-community/ascendc-ops-perf-evolution/.opencode"                      # AOPE 自带 init.sh 的自装产物
   rm -rf "$S/plugins-community/ascendc-ops-perf-evolution/.claude"                        # 同上（claude 目标）
   rm -rf "$S/plugins-community/triton-auto-evolve/.claude"                                # TAE 自带 init.sh 写进插件目录的配置
+  [ "$ASC_PLACEHOLDER" = 1 ] && rm -rf "$ASC_DIR"
   find "$S" -name __pycache__ -type d -not -path "$S/.git/*" -prune -exec rm -rf {} + 2>/dev/null || true
   rm -rf "$SB"
 }
 trap cleanup EXIT
 export HOME="$SB/home"; mkdir -p "$HOME"
-export CANNBOT_ASC_DEVKIT_REPO="$SB/no-such-asc-devkit.git"     # 让 asc-devkit 克隆立刻失败（冒烟不为它拉整个仓）
+
+# tilelang2ascendc-ops-generator 的安装器会从 GitCode 整仓克隆 asc-devkit（约 360 MB、2 万多个文件）。
+# 冒烟不背这个开销：克隆里没有 asc-devkit 时放一个空的独立 git 仓占位，安装器就不会去克隆
+#（它会在这个空仓里尝试 git pull，没有远端，只告警）；结束后删掉占位。
+# 真实流程里的这一步由 readme-flow.sh 覆盖。
+if [ ! -e "$ASC_DIR" ]; then git init -q "$ASC_DIR"; ASC_PLACEHOLDER=1; fi
 
 OFFLINE=(env "CANNBOT_SKIP_DEPENDENCY_REPOS=1" "CANNBOT_SKIP_KNOWLEDGE_INDEX=1" "CANNBOT_SKIP_OPENCODE_PLUGIN_ADD=1" "CANNBOT_SKIP_CODEX_PLUGIN_ADD=1")
 ONLINE=(env "CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1" "CANNBOT_SKIP_OPENCODE_PLUGIN_ADD=1")

@@ -14,6 +14,7 @@
 | `build-all.sh` | 按依赖顺序把上面三步串起来 |
 | `apply_patches.py` | 套用相对上游的改动 C1、C2、C4、C5、C8；每个锚点必须恰好命中一次，否则不写入任何文件 |
 | `smoke.sh` | 在沙箱里对带子模块的克隆跑安装冒烟（四种客户端布局 + tilelang2ascendc-ops-generator 单测） |
+| `readme-flow.sh` | 照主仓 README 的安装步骤逐字执行一遍（含知识仓索引和 asc-devkit 克隆），验证用户视角的真实流程 |
 | `publish.sh` | 把三个仓推送到 GitHub；凭证只从环境变量 `GH_TOKEN` 读取 |
 | `lib.sh` | 构建脚本共用的函数（被 source） |
 | `repo/` | 主仓的 `README.md` 和 `.gitignore` 模板 |
@@ -34,6 +35,14 @@ bash tools/smoke.sh /path/to/clone
 # 4) 推送
 GH_TOKEN=<PAT> bash tools/publish.sh /path/to/out
 ```
+
+发布前再做一次用户视角的验证（约 10 分钟，会真的克隆 asc-devkit 和构建知识索引）：
+
+```bash
+bash tools/readme-flow.sh
+```
+
+冒烟（`smoke.sh`）为了快，用空目录占位跳过了 asc-devkit 的克隆；真实流程里的这一步由 `readme-flow.sh` 覆盖。
 
 主仓克隆出来后 `tools/` 就在仓库里，以上命令在克隆目录里执行即可。首次发布不带 `PREVIOUS_BASE`（生成根提交）；
 之后每次都带上，新提交才会接在已发布的 `master` 之上，用户的 `git pull` 才能快进。
