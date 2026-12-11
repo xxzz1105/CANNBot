@@ -4,8 +4,8 @@
 
 | 上游仓库 | 提交 | 取用内容 |
 |---|---|---|
-| cann/cannbot | `6ddb48eb0608cfed7bcdfad2da42efe20be46291` | 4 个插件目录、`plugins-official/LICENSE`、`script/` 下的统一安装器、根 `LICENSE`、`.gitattributes`、`.gitmodules` |
-| cann/cannbot-skills | `18968a848a66faf5ff9d95ebb0b61e5ebe280dd9` | 37 个 skill（见 `tools/skill-paths.txt`），放在子模块仓库 `CANNBot-skills` |
+| cann/cannbot | `aeff1d7e3e8476023c66eba2dcbd1d5aaeaf4b0c` | 4 个插件目录、`plugins-official/LICENSE`、`script/` 下的统一安装器、根 `LICENSE`、`.gitattributes`、`.gitmodules` |
+| cann/cannbot-skills | `267f44b414b6b8c1b91776d7465ecaa1d46fe624` | 37 个 skill（见 `tools/skill-paths.txt`），放在子模块仓库 `CANNBot-skills` |
 | cann/cannbot-knowledge | 见知识仓 `TRIMMED.md` | 算子相关的知识域，放在 `CANNBot-knowledge` |
 
 没有带过来的部分：其余插件、marketplace 清单、`dsh/`（CANNBot 工作台的 DSH 插件）、`harness/`、

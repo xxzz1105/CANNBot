@@ -7,12 +7,12 @@
 # 用法：
 #   bash build-knowledge.sh <knowledge-sha> <out-bare-repo> [--no-index-check]
 # 环境变量：
-#   KNOWLEDGE_REPO  来源仓（默认 refresh-upstream.sh 的输出目录）
+#   KNOWLEDGE_REPO  来源仓（默认 refresh-upstream.sh 的缓存目录）
 #   PREVIOUS        上一版知识仓的地址；给了就把新提交接在它的 master 之上（见 lib.sh 的 continue_history）
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-KNOWLEDGE_REPO="${KNOWLEDGE_REPO:-/tmp/cannbot-os-plan/upstream/cannbot-knowledge.git}"
+KNOWLEDGE_REPO="${KNOWLEDGE_REPO:-$HOME/.cache/cannbot-upstream/cannbot-knowledge.git}"
 SHA="${1:?usage: build-knowledge.sh <knowledge-sha> <out-bare-repo> [--no-index-check]}"
 OUT="${2:?usage: build-knowledge.sh <knowledge-sha> <out-bare-repo> [--no-index-check]}"
 INDEX_CHECK=1

@@ -14,6 +14,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 PLUGINS = {
     "T2A": "plugins-community/tilelang2ascendc-ops-generator",
@@ -125,11 +126,11 @@ def main():
 
     paths = sorted(i["loc"] for i in closure.values())
     others = sorted(n for n in index if n not in closure and len(n) >= 5)
-    pattern_file = pathlib.Path("/tmp/cannbot-os-plan/.softdep-patterns.txt")
-    pattern_file.parent.mkdir(parents=True, exist_ok=True)
-    pattern_file.write_text("\n".join(others) + "\n")
-    hits = git(skills, "grep", "-h", "-o", "-w", "-F", "-f", str(pattern_file), ksha, "--",
-               *[p + "/*" + ext for p in paths for ext in TEXT_EXT])
+    with tempfile.TemporaryDirectory(prefix="cannbot-softdeps-") as tmp:
+        pattern_file = pathlib.Path(tmp) / "patterns.txt"
+        pattern_file.write_text("\n".join(others) + "\n")
+        hits = git(skills, "grep", "-h", "-o", "-w", "-F", "-f", str(pattern_file), ksha, "--",
+                   *[p + "/*" + ext for p in paths for ext in TEXT_EXT])
     counts = {}
     for name in hits.splitlines():
         counts[name.strip()] = counts.get(name.strip(), 0) + 1

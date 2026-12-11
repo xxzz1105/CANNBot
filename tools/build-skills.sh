@@ -6,12 +6,12 @@
 #   bash build-skills.sh <skills-sha> <out-bare-repo>
 # 输出：一行 "SKILLS_COMMIT=<sha>"，供 build-main.sh 写入子模块 gitlink
 # 环境变量：
-#   SKILLS_REPO  来源仓（默认 refresh-upstream.sh 的输出目录）
+#   SKILLS_REPO  来源仓（默认 refresh-upstream.sh 的缓存目录）
 #   PREVIOUS     上一版 skills 仓的地址；给了就把新提交接在它的 master 之上（见 lib.sh 的 continue_history）
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILLS_REPO="${SKILLS_REPO:-/tmp/cannbot-os-plan/upstream/cannbot-skills.git}"
+SKILLS_REPO="${SKILLS_REPO:-$HOME/.cache/cannbot-upstream/cannbot-skills.git}"
 SHA="${1:?usage: build-skills.sh <skills-sha> <out-bare-repo>}"
 OUT="${2:?usage: build-skills.sh <skills-sha> <out-bare-repo>}"
 [ -e "$OUT" ] && { echo "refusing to overwrite existing path: $OUT" >&2; exit 1; }

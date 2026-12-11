@@ -6,14 +6,14 @@
 # 用法：
 #   bash build-main.sh <cannbot-sha> <skills-sha> <out-bare-repo>
 # 环境变量：
-#   CANNBOT_REPO        来源仓（默认 refresh-upstream.sh 的输出目录）
+#   CANNBOT_REPO        来源仓（默认 refresh-upstream.sh 的缓存目录）
 #   SKILLS_COMMIT       skills 子仓的提交号，写进子模块 gitlink（必填）
 #   KNOWLEDGE_REPO_URL  见 apply_patches.py
 #   PREVIOUS            上一版主仓的地址；给了就把新提交接在它的 master 之上（见 lib.sh 的 continue_history）
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CANNBOT_REPO="${CANNBOT_REPO:-/tmp/cannbot-os-plan/upstream/cannbot.git}"
+CANNBOT_REPO="${CANNBOT_REPO:-$HOME/.cache/cannbot-upstream/cannbot.git}"
 CANNBOT_SHA="${1:?usage: build-main.sh <cannbot-sha> <skills-sha> <out-bare-repo>}"
 SKILLS_SHA="${2:?usage: build-main.sh <cannbot-sha> <skills-sha> <out-bare-repo>}"
 OUT="${3:?usage: build-main.sh <cannbot-sha> <skills-sha> <out-bare-repo>}"

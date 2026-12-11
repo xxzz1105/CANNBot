@@ -13,14 +13,14 @@
 #   3) 都没有 → 首次发布，生成根提交
 #
 # 环境变量：
-#   UPSTREAM_DIR        存放三个上游仓的目录（默认 refresh-upstream.sh 的输出目录）
+#   UPSTREAM_DIR        三个上游仓所在的目录（默认 refresh-upstream.sh 使用的缓存目录）
 #   PREVIOUS_BASE       上一版三个仓所在的目录或 URL 前缀
 #   KNOWLEDGE_REPO_URL  写进插件的知识库地址（默认 GitHub 地址；本地演练可指向 file://）
 #   SKIP_INDEX_CHECK=1  跳过知识仓的索引构建校验
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UP="${UPSTREAM_DIR:-/tmp/cannbot-os-plan/upstream}"
+UP="${UPSTREAM_DIR:-$HOME/.cache/cannbot-upstream}"
 OUT="${1:?usage: build-all.sh <out-dir> [cannbot-sha skills-sha knowledge-sha]}"
 mkdir -p "$OUT"
 tip() { git -C "$UP/$1.git" rev-parse --verify "$2"; }

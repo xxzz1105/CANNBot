@@ -5,7 +5,7 @@
 
 | 文件 | 作用 |
 |---|---|
-| `refresh-upstream.sh` | 只下载三个上游仓 master 上的新增对象，并汇总与上次基线的差异 |
+| `refresh-upstream.sh` | 取三个上游仓 master 的最新内容（浅克隆，首次自动创建），并汇总与基线的差异 |
 | `skill-closure.py` | 从上游声明推导 4 个插件依赖的 skill 闭包和软依赖，生成 `skill-paths.txt` |
 | `skill-paths.txt` | 当前闭包的路径清单（由 `skill-closure.py` 生成，不要手改） |
 | `build-skills.sh` | 导出 skill 闭包，做成 skills 子仓（`CANNBot-skills.git`） |
@@ -22,7 +22,7 @@
 ## 发布流程
 
 ```bash
-# 1) 刷新上游：只取增量
+# 1) 刷新上游（浅克隆，首次自动创建缓存）
 bash tools/refresh-upstream.sh
 
 # 2) 推导闭包、构建三个仓（bare，目录名与 GitHub 仓库名一致）。接在已发布的历史之上
@@ -64,26 +64,38 @@ bash tools/readme-flow.sh
 
 | 变量 | 用于 | 默认值 |
 |---|---|---|
-| `MIRRORS` | `refresh-upstream.sh`：本机 bare mirror 目录 | `$HOME/cannbot-mirrors` |
-| `DEST` | `refresh-upstream.sh`：存放新增对象的目录 | `/tmp/cannbot-os-plan/upstream` |
+| `DEST` | `refresh-upstream.sh`：三个上游仓的缓存目录 | `$HOME/.cache/cannbot-upstream` |
+| `UPSTREAM_BASE` | `refresh-upstream.sh`：上游 URL 前缀 | `https://gitcode.com/cann` |
 | `UPSTREAM_DIR` | `build-all.sh`：三个上游仓所在目录 | 同 `DEST` |
 | `CANNBOT_REPO`、`SKILLS_REPO`、`KNOWLEDGE_REPO` | 各构建脚本的来源仓 | `$UPSTREAM_DIR/<仓>.git` |
 | `PREVIOUS_BASE` | `build-all.sh`：上一版三个仓所在的 URL 前缀 | 无（见上） |
 | `KNOWLEDGE_REPO_URL` | 写进插件的知识库地址 | `https://github.com/xxzz1105/CANNBot-knowledge.git` |
+| `BASE_CANNBOT`、`BASE_SKILLS`、`BASE_KNOWLEDGE` | `refresh-upstream.sh`：差异汇总的基线（上次发布对应的提交号） | 上次刷新看到的尖端 |
 | `SKIP_INDEX_CHECK=1` | `build-all.sh`：跳过知识仓索引校验 | 关 |
 | `GH_TOKEN` | `publish.sh`：GitHub PAT | 必填 |
 | `FORCE=1` | `publish.sh`：远端历史不是本地祖先时仍然推送 | 关 |
 
-## 没有 bare mirror 的机器
+## 用户拿到的为什么是最新版
 
-构建脚本只需要一个能用 `git archive` 读出指定提交的来源仓，浅克隆就够：
+- 走统一安装器的三个插件（`triton-op-generator`、`triton-auto-evolve`、`ascendc-ops-perf-evolution`），以及
+  `triton-auto-evolve` 的自带安装器：每次安装都会取 skills 子仓 `origin/master` 的最新提交，不依赖主仓钉住的版本。
+- `tilelang2ascendc-ops-generator` 的自带安装器用的是主仓钉住的版本，用户 `git pull --recurse-submodules` 后才是最新。
+- 上游 GitCode 的更新要先跑上面的发布流程，才会出现在 GitHub。
 
-```bash
-for r in cannbot cannbot-skills cannbot-knowledge; do
-  git clone --depth 1 --branch master "https://gitcode.com/cann/$r.git" --bare "/path/to/upstream/$r.git"
-done
-UPSTREAM_DIR=/path/to/upstream bash tools/build-all.sh /path/to/out
-```
+## 环境变量
 
-这样 `build-all.sh` 可以工作，只是 `refresh-upstream.sh` 的"相对上次基线"差异汇总需要带历史的 mirror；
-`MIRRORS` 指向 mirror 目录（`{cannbot,cannbot-skills,cannbot-knowledge}.git`）后它只下载增量。
+| 变量 | 用于 | 默认值 |
+|---|---|---|
+| `DEST` | `refresh-upstream.sh`：三个上游仓的缓存目录 | `$HOME/.cache/cannbot-upstream` |
+| `UPSTREAM_BASE` | `refresh-upstream.sh`：上游 URL 前缀 | `https://gitcode.com/cann` |
+| `UPSTREAM_DIR` | `build-all.sh`：三个上游仓所在目录 | 同 `DEST` |
+| `CANNBOT_REPO`、`SKILLS_REPO`、`KNOWLEDGE_REPO` | 各构建脚本的来源仓 | `$UPSTREAM_DIR/<仓>.git` |
+| `PREVIOUS_BASE` | `build-all.sh`：上一版三个仓所在的 URL 前缀 | 无（见上） |
+| `KNOWLEDGE_REPO_URL` | 写进插件的知识库地址 | `https://github.com/xxzz1105/CANNBot-knowledge.git` |
+| `BASE_CANNBOT`、`BASE_SKILLS`、`BASE_KNOWLEDGE` | `refresh-upstream.sh`：差异汇总的基线（上次发布对应的提交号） | 上次刷新看到的尖端 |
+| `SKIP_INDEX_CHECK=1` | `build-all.sh`：跳过知识仓索引校验 | 关 |
+| `GH_TOKEN` | `publish.sh`：GitHub PAT | 必填 |
+| `FORCE=1` | `publish.sh`：远端历史不是本地祖先时仍然推送 | 关 |
+
+上游内容缓存在 `$DEST` 下，是三个浅克隆的 bare 仓（只有 master 的最新提交，不拉整仓历史），
+`refresh-upstream.sh` 首次运行时自动创建，换机器或缓存丢失后重跑一次即可。
