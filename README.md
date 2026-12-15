@@ -28,15 +28,9 @@
 - Node.js ≥ 20（只有走统一安装器的插件需要：`triton-op-generator`，以及用 `script/bin/cannbot.js` 安装的其他插件）
 - 生成、编译、运行算子需要 CANN Toolkit 和 NPU
 
-三个仓都是私有时，克隆前先配置 GitHub 凭证（用户名 + 对这三个仓有读权限的 PAT）：
-
-```bash
-git config --global credential.helper store
-```
-
 ## 安装
 
-**1. 克隆**（必须用 `git clone`；ZIP 下载会丢掉子模块，也会破坏 skill 里的软链）
+**1. 克隆**
 
 ```bash
 git clone --recurse-submodules https://github.com/xxzz1105/CANNBot.git ~/CANNBot
