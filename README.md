@@ -1,8 +1,9 @@
 # CANNBot · 算子生成插件（GitHub 分发版）
 
 本仓从 [cann/cannbot](https://gitcode.com/cann/cannbot) 中抽取了 4 个算子生成相关的插件，
-放在 GitHub 上，便于用 OpenCode 等客户端下载使用。上游开发、Issue 和 PR 仍在 GitCode，
-本仓只做分发，来源提交与裁剪规则见 [PROVENANCE.md](PROVENANCE.md)。
+放在 GitHub 上，便于下载使用。插件不限于 OpenCode，可以装到不同的 AI 编程工具里，
+目前提供 OpenCode 和 DeepSeek Harness（DSH）两种安装方式。
+上游开发、Issue 和 PR 仍在 GitCode，本仓只做分发，来源提交与裁剪规则见 [PROVENANCE.md](PROVENANCE.md)。
 
 | 插件 | 目录 | 用途 |
 |---|---|---|
@@ -10,6 +11,8 @@
 | `triton-op-generator` | `plugins-official/` | Triton-Ascend 算子生成与优化 |
 | `triton-auto-evolve` | `plugins-community/` | Triton-Ascend 算子多智能体迭代优化 |
 | `ascendc-ops-perf-evolution` | `plugins-community/` | 已有 Ascend C 算子的多轮进化优化 |
+
+目前只有 `tilelang2ascendc-ops-generator` 提供安装说明；其余三个插件上游仍在修改，暂不提供。
 
 ## 仓库组成
 
@@ -24,8 +27,7 @@
 ## 环境要求
 
 - `git`、`bash`、`python3`（≥ 3.10）
-- OpenCode
-- Node.js ≥ 20（只有走统一安装器的插件需要：`triton-op-generator`，以及用 `script/bin/cannbot.js` 安装的其他插件）
+- OpenCode 或 DeepSeek Harness（DSH）
 - 生成、编译、运行算子需要 CANN Toolkit 和 NPU
 
 ## 安装
@@ -36,7 +38,9 @@
 git clone --recurse-submodules https://github.com/xxzz1105/CANNBot.git ~/CANNBot
 ```
 
-**2. 安装 tilelang2ascendc-ops-generator 到算子工程**
+**2. 安装 tilelang2ascendc-ops-generator**
+
+OpenCode：
 
 ```bash
 cd /path/to/operator-project
@@ -44,33 +48,43 @@ CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1 \
   bash ~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/init.sh project opencode
 ```
 
+DSH：
+
+```bash
+cd /path/to/operator-project
+CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1 \
+  bash ~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/init.sh project dsh
+```
+
+两种方式都可以用位置参数或 `--target <dir>` 指定目标目录。
 安装成功的标志是最后出现 `✓ CANNBot tilelang2ascendc-ops-generator installed successfully!`。
-不传目标目录时装到当前目录；也可以用位置参数或 `--target <dir>` 指定。
 
 **3. 启动**
 
-```bash
-opencode
-```
+在算子工程里启动对应的工具：OpenCode 执行 `opencode`，DSH 执行 `dsh`。
 
 示例输入：`生成ascendC算子，npu=0，算子描述文件为 /path/to/op.py，输出到 /path/to/output/`
 
-**其他三个插件**
+**DSH 的补充说明**
 
-```bash
-export CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1
+- 安装位置是工程根下的 `.dsh/skills/` 和 `.dsh/agents/`，插件的编排指令在工程根的 `AGENTS.md`。DSH 下不安装 hooks。
+- 不指定目标目录时，装到当前目录所在的 git 仓库根；当前目录不在 git 仓库里，就装到当前目录。也可以用环境变量 `CANNBOT_PROJECT_ROOT` 指定。
+- 工程根已经有 `AGENTS.md` 时，安装器不会覆盖它，这时插件的编排指令不会加载。需要手动把 `~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/AGENTS.md` 的内容合并进去。
+- 想对本机所有工程生效，用全局级安装，装到 `$DSH_HOME`（默认 `~/.dsh`）：
 
-# triton-op-generator：<ws> 是工作目录；不传会装进克隆目录自身
-bash ~/CANNBot/plugins-official/triton-op-generator/init.sh project opencode /path/to/workspace
+  ```bash
+  CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1 \
+    bash ~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/init.sh global dsh
+  ```
 
-# triton-auto-evolve：目标默认当前目录
-bash ~/CANNBot/plugins-community/triton-auto-evolve/init.sh project opencode /path/to/workspace
+- 插件自带一个可选的派发协议适配器，只向 `$DSH_HOME/AGENTS.md` 写入一个受管块，重复执行结果不变：
 
-# ascendc-ops-perf-evolution：自带 init.sh 的 project 级是装进插件目录自身，
-# 要装进自己的工程请用统一安装器
-node ~/CANNBot/script/bin/cannbot.js install ascendc-ops-perf-evolution \
-  --tool opencode --source ~/CANNBot --target /path/to/workspace
-```
+  ```bash
+  bash ~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/dsh/install.sh      # 写入
+  bash ~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/dsh/uninstall.sh    # 移除
+  ```
+
+  详情见插件目录下的 `dsh/README.md`。
 
 ## 更新
 
@@ -80,9 +94,4 @@ node ~/CANNBot/script/bin/cannbot.js install ascendc-ops-perf-evolution \
 git -C ~/CANNBot pull --recurse-submodules
 ```
 
-然后在工程里重新执行安装命令。只有 `tilelang2ascendc-ops-generator` 的自带安装器用的是主仓钉住的 skill 版本，
-需要这一步；其余三个插件走统一安装器，每次安装都会自动取 skill 子仓的最新版，不依赖这一步。`triton-auto-evolve` 的自带安装器以 root 运行过的话，先解除它对插件目录设置的不可变属性，否则 `git pull` 会失败：
-
-```bash
-chattr -i -R ~/CANNBot/plugins-community/triton-auto-evolve/hooks ~/CANNBot/plugins-community/triton-auto-evolve/skills/triton-agent-loop
-```
+然后在工程里重新执行安装命令。

@@ -98,6 +98,22 @@ W="$SB/t2a-own-opencode"; run "t2a-own-opencode" "$W" OFFLINE bash "$P_T2A/init.
 report "t2a-own-opencode" 0 "skills(.opencode)=$(stat_skills "$W/.opencode/skills") agents=$(ls "$W/.opencode/agents" 2>/dev/null | wc -l) gate=$([ -f "$W/.opencode/plugin/cannbot-gate.ts" ] && echo yes || echo no) | $(lastlines t2a-own-opencode 1)"
 W="$SB/t2a-own-dsh"; run "t2a-own-dsh" "$W" OFFLINE bash "$P_T2A/init.sh" project dsh "$W" --no-knowledge
 report "t2a-own-dsh" 0 "skills(.dsh)=$(stat_skills "$W/.dsh/skills") agents=$(ls "$W/.dsh/agents" 2>/dev/null | wc -l) | $(lastlines t2a-own-dsh 1)"
+# DSH 的其余用法（对应 README 的 DSH 说明）：不指定目标目录时装到 git 仓库根；全局级安装；派发协议适配器
+R="$SB/t2a-dsh-repo"; mkdir -p "$R/sub/dir"; git -C "$R" init -q
+W="$R/sub/dir"; run "t2a-own-dsh-repo-root" "$W" OFFLINE bash "$P_T2A/init.sh" project dsh --no-knowledge
+report "t2a-own-dsh-repo-root" 0 "skills(.dsh at the repo root)=$(stat_skills "$R/.dsh/skills") cwd-left-clean=$([ -e "$W/.dsh" ] && echo no || echo yes)"
+DH="$SB/dsh-home"; mkdir -p "$DH"; printf '# my own rules\n' > "$DH/AGENTS.md"
+W="$SB/t2a-own-dsh-global"; run "t2a-own-dsh-global" "$W" OFFLINE env "DSH_HOME=$DH" bash "$P_T2A/init.sh" global dsh --no-knowledge
+report "t2a-own-dsh-global" 0 "skills(\$DSH_HOME)=$(stat_skills "$DH/skills") user-content-kept=$(grep -q 'my own rules' "$DH/AGENTS.md" && echo yes || echo no) instruction-blocks=$(grep -c 'ops-generator:instructions:start' "$DH/AGENTS.md")"
+DA="$SB/dsh-home-adapter"; mkdir -p "$DA"
+run "t2a-dsh-protocol-adapter" "$W" OFFLINE env "DSH_HOME=$DA" bash -c '
+  set -e
+  bash "$1/dsh/install.sh"; first="$(md5sum < "$2/AGENTS.md")"
+  bash "$1/dsh/install.sh"; [ "$first" = "$(md5sum < "$2/AGENTS.md")" ]
+  bash "$1/dsh/install.sh" --check | grep -q "state : present"
+  grep -q "dsh-protocol:start" "$2/AGENTS.md"
+  bash "$1/dsh/uninstall.sh" --purge; [ ! -e "$2/AGENTS.md" ]' _ "$P_T2A" "$DA"
+report "t2a-dsh-protocol-adapter" 0 "write / idempotent / check / uninstall-purge"
 W="$SB/t2a-own-claude"; run "t2a-own-claude" "$W" OFFLINE bash "$P_T2A/init.sh" project claude "$W" --no-knowledge
 report "t2a-own-claude" 0 "skills(.claude)=$(stat_skills "$W/.claude/skills") CLAUDE.md=$(grep -c 'name: tilelang2ascendc-ops-generator' "$W/CLAUDE.md" 2>/dev/null)"
 W="$SB/t2a-own-codex"; run "t2a-own-codex" "$W" OFFLINE bash "$P_T2A/init.sh" project codex "$W" --no-knowledge
