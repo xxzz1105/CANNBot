@@ -26,6 +26,7 @@ import { findPluginDirectory, pluginSourceDefinition } from "../lib/plugin-bundl
 import { isInside, prepareSharedSkills, resolveSkillSource, sourceRevisions } from "../lib/skills-source.js";
 import { installWorkspace, hasWorkspace, preflightWorkspaceFiles } from "../lib/workspace-install.js";
 import { formatInstallPlan, planInstall } from "../lib/install-plan.js";
+import { formatDoctorReport, runDoctor } from "../lib/doctor.js";
 
 const installerPackage = readJson(new URL("../package.json", import.meta.url));
 const OPENCODE_PLUGIN_SPEC = `${installerPackage.name}@${installerPackage.version}`;
@@ -38,15 +39,21 @@ const TOOL_DIRECTORIES = Object.freeze({
   claude: { configDirs: [".claude"], defaultConfigDir: ".claude" },
   trae: { configDirs: [".traecli", ".marscode", ".trae", ".trae-cn"], defaultConfigDir: ".trae" },
   dsh: { configDirs: [".dsh"], defaultConfigDir: ".dsh" },
+  pi: { configDirs: [".pi"], defaultConfigDir: ".pi" },
+  hermes: { configDirs: [".hermes"], defaultConfigDir: ".hermes" },
   codearts: { configDirs: [".codeartsdoer"], defaultConfigDir: ".codeartsdoer" },
 });
 const TOOL_NAMES = Object.keys(TOOL_DIRECTORIES);
+const INSTALL_USAGE = `cannbot install <plugin> --tool <${TOOL_NAMES.join("|")}> [--target <dir>] [--source <repository>] [--plugin-dir <dir>] [--override-skills <dir>] [--skills <SHA|path>] [--dry-run] [--json]`;
+const DOCTOR_USAGE = `cannbot doctor [--tool <${TOOL_NAMES.join("|")}>] [--scope <user|project>] [--project-dir <dir>] [--json] [--strict]`;
 const LAUNCH_COMMANDS = Object.freeze({
   opencode: "opencode",
   codex: "codex",
   claude: "claude",
   trae: "trae",
   dsh: "dsh",
+  pi: "pi",
+  hermes: "hermes",
   codearts: "CodeArts CLI / IDE",
 });
 const USAGE_GUIDES = Object.freeze({
@@ -105,10 +112,52 @@ function tryRun(command, args, cwd) {
   return !result.error && result.status === 0;
 }
 
+function printHelp(topic) {
+  if (topic === "doctor") {
+    console.log(`usage: ${DOCTOR_USAGE}`);
+  } else if (topic === "install") {
+    console.log(`usage: ${INSTALL_USAGE}`);
+  } else {
+    console.log(`usage:\n  ${INSTALL_USAGE}\n  ${DOCTOR_USAGE}`);
+  }
+}
+
+function parseDoctorArgs(rest) {
+  const options = { command: "doctor", scope: "project", json: false, strict: false };
+  for (let index = 0; index < rest.length; index += 1) {
+    const key = rest[index];
+    if (key === "-h" || key === "--help") return { command: "help", topic: "doctor" };
+    if (key === "--json") { options.json = true; continue; }
+    if (key === "--strict") { options.strict = true; continue; }
+    const value = rest[index + 1];
+    if (!value || value.startsWith("--")) fail(`missing value for ${key}`);
+    if (key === "--tool") options.tool = value;
+    else if (key === "--scope") options.scope = value;
+    else if (key === "--project-dir") options.projectDir = resolve(value);
+    else fail(`unknown option: ${key}`);
+    index += 1;
+  }
+  if (!["user", "project"].includes(options.scope)) fail("--scope must be one of: user, project");
+  if (options.tool !== undefined && !TOOL_DIRECTORIES[options.tool]) {
+    fail(`--tool must be one of: ${TOOL_NAMES.join(", ")}`);
+  }
+  if (options.scope === "user" && options.projectDir !== undefined) {
+    fail("--project-dir cannot be combined with --scope user");
+  }
+  return options;
+}
+
 function parseArgs(argv) {
+  if (["-h", "--help", "help"].includes(argv[0])) {
+    return { command: "help", topic: argv[1] ?? null };
+  }
+  if (argv[0] === "doctor") return parseDoctorArgs(argv.slice(1));
+  if (argv[0] === "install" && ["-h", "--help"].includes(argv[1])) {
+    return { command: "help", topic: "install" };
+  }
   const [command, pluginId, ...rest] = argv;
   if (command !== "install" || !pluginId) {
-    fail(`usage: cannbot install <plugin> --tool <${TOOL_NAMES.join("|")}> [--target <dir>] [--source <repository>] [--plugin-dir <dir>] [--override-skills <dir>] [--skills <SHA|path>] [--dry-run] [--json]`);
+    fail(`usage:\n  ${INSTALL_USAGE}\n  ${DOCTOR_USAGE}`);
   }
   validateInstallName(pluginId, "plugin id");
   const options = { command, pluginId, target: process.cwd(), dryRun: false, json: false };
@@ -133,7 +182,7 @@ function parseArgs(argv) {
       continue;
     }
     if (!value) fail(`missing value for ${key}`);
-    if (key === "--tool") options.tool = value;
+    if (key === "--tool") options.tool = value === "claudecode" ? "claude" : value;
     else if (key === "--target") options.target = resolve(value);
     else if (key === "--source" || key === "--repo") options.source = resolve(value);
     else if (key === "--plugin-dir") options.pluginDir = value;
@@ -1363,7 +1412,7 @@ function installNativeHooks(pluginDir, target, tool, assets) {
   return null;
 }
 
-function installKnowledgeConsumer(provisioned, target, tool) {
+function installKnowledgeConsumer(provisioned, target, tool, { client = tool, linkSkills, useResolvedRoot } = {}) {
   const knowledge = provisioned.find((entry) => entry.dependency.name === "cannbot-knowledge");
   if (!knowledge) return false;
   if (process.env.CANNBOT_SKIP_KNOWLEDGE_INDEX === "1") {
@@ -1372,10 +1421,10 @@ function installKnowledgeConsumer(provisioned, target, tool) {
   }
   // The knowledge repository owns its runtime, full-checkout Skill links,
   // project config and index lifecycle. Query itself remains read-only.
-  const root = knowledge.destination;
+  const root = useResolvedRoot ? realpathSync(knowledge.destination) : knowledge.destination;
   const installer = join(root, "install.sh");
   const profile = knowledge.knowledgeProfile ?? "consumer";
-  const args = [installer, tool, target, profile, "--knowledge-root", root, "--skip-repository-update"];
+  const args = [installer, client, target, profile, "--knowledge-root", root, "--skip-repository-update"];
   if (process.env.CANNBOT_SKIP_KNOWLEDGE_RESOURCES === "1") args.push("--skip-resources");
   const unavailable = (reason) => {
     console.warn(`  knowledge consumer: unavailable (${reason}); knowledgeIndex=pending`);
@@ -1416,6 +1465,7 @@ function installKnowledgeConsumer(provisioned, target, tool) {
         || coverage.cards < 0 || realpathSync(coverage.root) !== realpathSync(root)) {
       return unavailable("discover did not confirm the installed knowledge root");
     }
+    linkSkills?.(root);
     console.log(`  knowledge index: ready (${coverage.cards} cards; discover verified)`);
     return true;
   } catch (error) {
@@ -1624,7 +1674,8 @@ async function install(options, initializing = [], skipInitializer = false) {
     nativePlugin,
     unsupported: existsSync(join(pluginDir, "hooks")) && ["dsh", "codearts"].includes(options.tool) ? ["hooks"] : [],
   };
-  record.knowledgeIndex = installKnowledgeConsumer(provisioned, options.target, options.tool) ? "ready" : "pending";
+  record.knowledgeIndex = installKnowledgeConsumer(provisioned, options.target, options.tool,
+    options.knowledgeConsumer) ? "ready" : "pending";
   updateInstallRegistry(join(configDir, "cannbot-plugin.json"), record);
 
   // Initializers may defer the summary so it prints after their own steps.
@@ -1665,7 +1716,16 @@ async function install(options, initializing = [], skipInitializer = false) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    await install(parseArgs(process.argv.slice(2)));
+    const options = parseArgs(process.argv.slice(2));
+    if (options.command === "help") {
+      printHelp(options.topic);
+    } else if (options.command === "doctor") {
+      const report = runDoctor({ ...options, toolDirectories: TOOL_DIRECTORIES });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+      if (!report.ok) process.exitCode = 1;
+    } else {
+      await install(options);
+    }
   } catch (error) {
     fail(error.message);
   }

@@ -67,7 +67,7 @@ CANNBOT_SKIP_KNOWLEDGE_RESOURCES=1 \
 
 **DSH 的补充说明**
 
-- 安装位置是工程根下的 `.dsh/skills/` 和 `.dsh/agents/`，插件的编排指令在工程根的 `AGENTS.md`。DSH 下不安装 hooks。
+- 安装位置是工程根下的 `.dsh/skills/` 和 `.dsh/agents/`，插件的编排指令在工程根的 `AGENTS.md`。工程根还会多一个指向 asc-devkit 的软链 `asc-devkit/`，插件按相对路径 `asc-devkit/docs/…` 引用官方文档，不要删。DSH 下不安装 hooks。
 - 不指定目标目录时，装到当前目录所在的 git 仓库根；当前目录不在 git 仓库里，就装到当前目录。也可以用环境变量 `CANNBOT_PROJECT_ROOT` 指定。
 - 工程根已经有 `AGENTS.md` 时，安装器不会覆盖它，这时插件的编排指令不会加载。需要手动把 `~/CANNBot/plugins-community/tilelang2ascendc-ops-generator/AGENTS.md` 的内容合并进去。
 - 想对本机所有工程生效，用全局级安装，装到 `$DSH_HOME`（默认 `~/.dsh`）：

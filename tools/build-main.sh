@@ -3,6 +3,7 @@
 #   - 导出 4 个插件、统一安装器、LICENSE 等；skill 不落盘，只以 gitlink 指向 skills 子仓
 #   - 加入 README.md、.gitignore、PROVENANCE.md 和 tools/
 #   - 用 apply_patches.py 套用相对上游的改动
+#   - 用 git apply 原样套用 tools/patches/ 下"尚未合入上游的 PR"；上游合入后补丁自动跳过
 # 用法：
 #   bash build-main.sh <cannbot-sha> <skills-sha> <out-bare-repo>
 # 环境变量：
@@ -68,7 +69,7 @@ cat > "$TREE/PROVENANCE.md" <<EOF
 
 ## 相对上游的改动
 
-插件代码、prompt、工作流与上游一致。改动都由 \`tools/apply_patches.py\` 套用，每个锚点必须恰好命中一次：
+除下表列出的配置类改动（以及下一节的临时补丁）外，插件代码、prompt、工作流与上游一致。改动都由 \`tools/apply_patches.py\` 套用，每个锚点必须恰好命中一次：
 
 | 编号 | 文件 | 内容 |
 |---|---|---|
@@ -83,6 +84,44 @@ EOF
 
 # 4) 相对上游的改动
 python3 -I "$HERE/apply_patches.py" "$TREE"
+
+# 4b) 尚未合入上游的 PR（patches/*.patch）：原样套用。上游合入后，同样的内容已经在导出的上游文件里，
+#     补丁正向套不上、反向能对上，就自动跳过；两个方向都对不上说明上游改了同样的位置，宁可构建失败。
+PENDING=()
+for p in "$HERE"/patches/*.patch; do
+  [ -e "$p" ] || continue
+  name="$(basename "$p")"
+  if git -C "$TREE" apply --check "$p" 2>/dev/null; then
+    git -C "$TREE" apply "$p"; PENDING+=("$name"); echo "  pending PR patch applied: $name"
+  elif git -C "$TREE" apply --reverse --check "$p" 2>/dev/null; then
+    echo "  pending PR patch already contained upstream, skipped: $name"
+  else
+    echo "PENDING PATCH CONFLICT: $name applies neither forward nor reverse; rebase the PR or update the patch" >&2
+    exit 1
+  fi
+done
+
+# 4c) 把仍在套用的临时补丁记进 PROVENANCE.md
+if [ "${#PENDING[@]}" -gt 0 ]; then
+  pending_desc() {
+    case "$1" in
+      pr-648-dsh-asc-devkit.patch)
+        echo '| cann/cannbot [#648](https://gitcode.com/cann/cannbot/pull/648) | `tilelang2ascendc-ops-generator/init.sh`、`quickstart.md` | DSH 项目级安装补 asc-devkit 软链：工程根多一个指向 asc-devkit 的软链，官方文档路径 `asc-devkit/docs/…` 可以查阅；健康检查在软链缺失时告警；安装完成提示里的派发协议适配器改为绝对路径；quickstart 同步 |' ;;
+      *) echo "| （未登记的补丁） | \`$1\` | 见补丁文件头 |" ;;
+    esac
+  }
+  cat >> "$TREE/PROVENANCE.md" <<EOF
+
+## 尚未合入上游的改动（临时）
+
+下面列出的改动来自已向上游提交、尚未合入的 PR，由 \`build-main.sh\` 用 \`git apply\` 原样套用，补丁文件在 \`tools/patches/\`。
+上游合入后，同样的内容已经包含在导出的上游文件里，补丁自动跳过，这一节随之消失。
+
+| PR | 文件 | 内容 |
+|---|---|---|
+EOF
+  for name in "${PENDING[@]}"; do pending_desc "$name" >> "$TREE/PROVENANCE.md"; done
+fi
 
 # 5) 提交；skills 以 gitlink 形式登记
 . "$HERE/lib.sh"

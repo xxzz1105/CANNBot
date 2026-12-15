@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 安装冒烟：在一次性沙箱里，对一个带子模块的克隆运行四个插件的各条安装路径。
-#   - 覆盖 opencode、dsh、claude、codex 四种布局，以及 tilelang2ascendc-ops-generator 的自带单测
+#   - 覆盖 opencode、dsh、claude、codex 四种布局，以及 tilelang2ascendc-ops-generator 的自带单测；
+#     DSH 项目级安装另外检查工程根的 asc-devkit 软链
 #   - 隔离的 HOME 和临时工程目录；结束后清理，不改动克隆以外的任何东西
 #   - 默认不联网（跳过知识仓克隆和 npm 插件）；带 --with-knowledge 时追加需要知识仓的用例
 # 用法：
@@ -98,10 +99,15 @@ W="$SB/t2a-own-opencode"; run "t2a-own-opencode" "$W" OFFLINE bash "$P_T2A/init.
 report "t2a-own-opencode" 0 "skills(.opencode)=$(stat_skills "$W/.opencode/skills") agents=$(ls "$W/.opencode/agents" 2>/dev/null | wc -l) gate=$([ -f "$W/.opencode/plugin/cannbot-gate.ts" ] && echo yes || echo no) | $(lastlines t2a-own-opencode 1)"
 W="$SB/t2a-own-dsh"; run "t2a-own-dsh" "$W" OFFLINE bash "$P_T2A/init.sh" project dsh "$W" --no-knowledge
 report "t2a-own-dsh" 0 "skills(.dsh)=$(stat_skills "$W/.dsh/skills") agents=$(ls "$W/.dsh/agents" 2>/dev/null | wc -l) | $(lastlines t2a-own-dsh 1)"
+# 插件的指令按工程根的相对路径 asc-devkit/docs/… 引用官方文档，所以工程根必须有这个软链
+run "t2a-own-dsh-devkit-link" "$SB" OFFLINE test -L "$W/asc-devkit"
+report "t2a-own-dsh-devkit-link" 0 "asc-devkit link in the project root -> $(readlink "$W/asc-devkit" 2>/dev/null | sed "s#^$S/##") | resolves: $([ -e "$W/asc-devkit/" ] && echo yes || echo NO)"
 # DSH 的其余用法（对应 README 的 DSH 说明）：不指定目标目录时装到 git 仓库根；全局级安装；派发协议适配器
 R="$SB/t2a-dsh-repo"; mkdir -p "$R/sub/dir"; git -C "$R" init -q
 W="$R/sub/dir"; run "t2a-own-dsh-repo-root" "$W" OFFLINE bash "$P_T2A/init.sh" project dsh --no-knowledge
 report "t2a-own-dsh-repo-root" 0 "skills(.dsh at the repo root)=$(stat_skills "$R/.dsh/skills") cwd-left-clean=$([ -e "$W/.dsh" ] && echo no || echo yes)"
+run "t2a-own-dsh-repo-root-devkit-link" "$SB" OFFLINE test -L "$R/asc-devkit"
+report "t2a-own-dsh-repo-root-devkit-link" 0 "asc-devkit link at the git repo root, not in the cwd=$([ ! -e "$W/asc-devkit" ] && echo yes || echo no)"
 DH="$SB/dsh-home"; mkdir -p "$DH"; printf '# my own rules\n' > "$DH/AGENTS.md"
 W="$SB/t2a-own-dsh-global"; run "t2a-own-dsh-global" "$W" OFFLINE env "DSH_HOME=$DH" bash "$P_T2A/init.sh" global dsh --no-knowledge
 report "t2a-own-dsh-global" 0 "skills(\$DSH_HOME)=$(stat_skills "$DH/skills") user-content-kept=$(grep -q 'my own rules' "$DH/AGENTS.md" && echo yes || echo no) instruction-blocks=$(grep -c 'ops-generator:instructions:start' "$DH/AGENTS.md")"
